@@ -2,7 +2,7 @@
 
 A WordPress plugin for composing and sending manual bulk email announcements to Penalis writers, featuring background queue processing, draft management, single-recipient CC support, and delivery history.
 
-This plugin is developed for internal use at [Penalis](https://penalis.com). Transactional emails (registration, password reset, and editorial publication notifications) are handled by [Penalis Platform](https://github.com/erlandv/penalis-platform); Penalis Emailer is dedicated exclusively to manual administrator-initiated emails.
+This plugin is developed for internal use at [Penalis](https://penalis.com). Transactional emails (registration, password reset, and editorial publication notifications) are handled by [Penalis Platform](https://github.com/penalis/penalis-platform); Penalis Emailer is dedicated exclusively to manual administrator-initiated emails.
 
 ## Why This Plugin Exists
 

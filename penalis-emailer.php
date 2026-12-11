@@ -1,7 +1,7 @@
 <?php
 /**
  * Plugin Name: Penalis Emailer
- * Plugin URI: https://github.com/erlandv/penalis-emailer
+ * Plugin URI: https://github.com/penalis/penalis-emailer
  * Description: Compose and send manual bulk email announcements to Penalis writers with background queue processing, drafts, and delivery history
  * Version: 3.0.1
  * Requires at least: 6.6
