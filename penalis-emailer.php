@@ -22,6 +22,7 @@ if (!defined('ABSPATH')) {
 define('PENALIS_EMAILER_VERSION', '3.0.2');
 define('PENALIS_EMAILER_PATH', plugin_dir_path(__FILE__));
 define('PENALIS_EMAILER_URL', plugin_dir_url(__FILE__));
+define('PENALIS_EMAILER_BASENAME', plugin_basename(__FILE__));
 
 // Autoload classes
 spl_autoload_register(function ($class) {
