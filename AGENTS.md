@@ -5,6 +5,7 @@ Repository instructions for AI agents working in this repository.
 ## Overview
 - **Role:** Internal `wp-admin`-only bulk writer announcement plugin with draft autosave, WP-Cron queue processing, per-email throttling, retry backoff, CC support, and delivery history.
 - **Language convention:** Use **English** across all UI copy, code, comments, tests, and documentation.
+- **PHP standard:** Profile A WordPress coding standards (`phpcs.xml.dist`), tab indentation, `array()` syntax, `Penalis_Emailer_` prefixing.
 - **Target roles:** `penalis_writer`, `author`, `contributor` (excluding `pending` and `suspended` accounts), managed from `Penalis Email` (`manage_options`).
 
 ## Architecture
@@ -18,8 +19,8 @@ Repository instructions for AI agents working in this repository.
 
 ## Verification Gates
 ```bash
-find . -name '*.php' -exec php -l {} +
-php tests/queue-worker.php
+composer check
+find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
 node --check assets/js/admin.js
 bash -n scripts/deploy-release.sh
 ```

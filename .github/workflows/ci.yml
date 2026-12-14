@@ -32,12 +32,13 @@ jobs:
         uses: actions/checkout@v7
 
       # -----------------------------------------------------------------------
-      # 2. Set up PHP 8.2 and Node.js 24 toolchains
+      # 2. Set up PHP 8.2, Composer, and Node.js 24 toolchains
       # -----------------------------------------------------------------------
       - name: Set up PHP 8.2
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.2'
+          tools: composer:v2
           coverage: none
 
       - name: Set up Node.js
@@ -46,7 +47,13 @@ jobs:
           node-version: '24'
 
       # -----------------------------------------------------------------------
-      # 3. Lint PHP files, validate admin JS syntax, and check deploy script
+      # 3. Install Composer dev tooling (PHPCS / WPCS)
+      # -----------------------------------------------------------------------
+      - name: Install PHP tooling
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      # -----------------------------------------------------------------------
+      # 4. Lint PHP files, enforce WPCS, check admin JS, and check deploy script
       # -----------------------------------------------------------------------
       - name: Lint shipped PHP files and check JS
         run: |
@@ -54,14 +61,17 @@ jobs:
           node --check assets/js/admin.js
           bash -n scripts/deploy-release.sh
 
+      - name: Coding standards
+        run: composer lint
+
       # -----------------------------------------------------------------------
-      # 4. Run queue worker and advisory lock regression tests
+      # 5. Run queue worker and advisory lock regression tests
       # -----------------------------------------------------------------------
       - name: Run queue worker tests
         run: php tests/queue-worker.php
 
       # -----------------------------------------------------------------------
-      # 5. Verify required files and version alignment across plugin metadata
+      # 6. Verify required files and version alignment across plugin metadata
       # -----------------------------------------------------------------------
       - name: Validate required files and version alignment
         run: |
@@ -71,7 +81,7 @@ jobs:
           done
 
           HEADER_VERSION=$(sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*\([0-9.]*\).*/\1/p' penalis-emailer.php | head -n1)
-          CONST_VERSION=$(sed -n "s/^define('PENALIS_EMAILER_VERSION', '\([0-9.]*\)');.*/\1/p" penalis-emailer.php | head -n1)
+          CONST_VERSION=$(sed -n "s/^define( 'PENALIS_EMAILER_VERSION', '\([0-9.]*\)' );.*/\1/p" penalis-emailer.php | head -n1)
           STABLE_TAG=$(sed -n 's/^Stable tag:[[:space:]]*\([0-9.]*\).*/\1/p' readme.txt | head -n1)
 
           echo "header=$HEADER_VERSION constant=$CONST_VERSION readme=$STABLE_TAG"

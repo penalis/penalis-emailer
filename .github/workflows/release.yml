@@ -57,7 +57,7 @@ jobs:
         run: |
           set -euo pipefail
           grep -Fx " * Version: $VERSION" penalis-emailer.php
-          grep -Fx "define('PENALIS_EMAILER_VERSION', '$VERSION');" penalis-emailer.php
+          grep -Fx "define( 'PENALIS_EMAILER_VERSION', '$VERSION' );" penalis-emailer.php
           grep -Fx "Stable tag: $VERSION" readme.txt
           grep -Fx "= $VERSION =" readme.txt
           git ls-files -z '*.php' | xargs -0 -n1 php -l
@@ -94,7 +94,7 @@ jobs:
           # Create the ZIP from the temp directory
           cd /tmp
           zip -r "$ZIP_NAME" "${PLUGIN_SLUG}/"
-          if unzip -Z1 "$ZIP_NAME" | grep -qE '^penalis-emailer/(tests|scripts|docs|\.github|\.git|\.editorconfig|\.gitignore|AGENTS\.md|CLAUDE\.md|README\.md)'; then
+          if unzip -Z1 "$ZIP_NAME" | grep -qE '^penalis-emailer/(tests|scripts|docs|\.github|\.git|\.editorconfig|\.gitignore|AGENTS\.md|CLAUDE\.md|README\.md|composer\.json|composer\.lock|phpcs\.xml\.dist|vendor)'; then
             echo "::error::Development files leaked into the ZIP."
             exit 1
           fi
