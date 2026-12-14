@@ -82,12 +82,29 @@ Go to **Penalis Email → Settings** (`admin.php?page=penalis-emailer-settings`)
 - Throughput depends on cron frequency, batch settings, and SMTP provider rate limits (default: 30 emails/minute)
 - Designed for internal editorial/writer announcements rather than high-volume marketing campaigns
 
+## Development & Quality Checks
+
+```bash
+# Install WPCS dev tooling (PHPCS)
+composer install
+
+# Run Profile A WPCS checks + queue worker regression tests
+composer check
+
+# PHP syntax lint across shipped & test PHP files
+find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l
+
+# Validate admin JS & deploy script syntax
+node --check assets/js/admin.js
+bash -n scripts/deploy-release.sh
+```
+
 ## Documentation
 
-- [Production deployment](./docs/developer-guide.md#deployment) — tag-triggered builds, atomic deployment, and initial VPS setup
-- [Developer Guide](./docs/developer-guide.md) — architecture, file structure, class prefixing, database schema, and configuration
-- [Hooks Reference](./docs/hooks.md) — active filters and actions with usage examples
-- [Changelog](./readme.txt) — release history in WordPress `readme.txt` format
+- [**Agent & Developer Orientation**](AGENTS.md) — class prefixing, queue contracts, security invariants, and verification gates.
+- [**Developer Guide**](docs/developer-guide.md) — architecture, file structure, database schema, configuration, and production deployment.
+- [**Hooks Reference**](docs/hooks.md) — active filters and actions with usage examples.
+- [**Changelog**](readme.txt) — release history in WordPress `readme.txt` format.
 
 ## License
 
