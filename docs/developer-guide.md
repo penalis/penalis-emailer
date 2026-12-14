@@ -162,7 +162,7 @@ Penalis_Emailer_Email_Sender::send_manual_email()
   │
   ▼
 Penalis_Emailer_Email_Queue_Processor::schedule_next_run()
-  └─ wp_schedule_single_event(time() + 5, 'penalis_process_email_queue')
+  └─ Schedule a near-term batch, moving an existing retry event earlier if needed
   │
   ▼
 HTTP redirect with job_id in URL
@@ -170,16 +170,25 @@ HTTP redirect with job_id in URL
   │
   ▼ (background via WP-Cron)
 Penalis_Emailer_Email_Queue_Processor::process_batch()
+  ├─ Acquire the nonblocking database lock for the queue worker
+  ├─ Close interrupted claims as delivery unknown
   ├─ get_pending_batch(batch_size)
   ├─ For each item:
-  │   ├─ mark_processing()
+  │   ├─ Atomically claim the still-eligible attempt or skip the item
   │   ├─ render_flexible_email() — replace placeholders → parse Markdown → wrap HTML
   │   ├─ wp_mail() (with optional CC header)
   │   ├─ mark_sent() or mark_failed() with retry backoff
   │   └─ usleep(throttle_delay)
   ├─ maybe_log_completed_job() — writes consolidated entry to penalis_email_log
-  └─ maybe_schedule_next_run() — schedules next batch if pending items remain
+  └─ Release the worker lock and schedule the next eligible batch or retry
 ```
+
+`penalis_check_email_queue_schedule` runs every five minutes through WP-Cron.
+It restores a missing batch event if there are pending, retryable, or interrupted
+items, including items queued before the update. `processing` rows left by an
+interrupted worker move to `permanently_failed` with an unknown-delivery error.
+The SMTP server may already have accepted those messages. Check the mail log
+before deciding whether to resend them.
 
 ## Placeholder System
 

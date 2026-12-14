@@ -77,28 +77,38 @@ class Penalis_Emailer_Email_Queue_Processor {
      * }
      */
     public function process_batch(): array {
+        global $wpdb;
+
+        $stats = ['processed' => 0, 'sent' => 0, 'failed' => 0];
+        $lock = 'penalis_emailer_' . md5(Penalis_Emailer_Database::get_queue_table());
+        if ((int) $wpdb->get_var($wpdb->prepare('SELECT GET_LOCK(%s, 0)', $lock)) !== 1) {
+            return $stats;
+        }
+
+        try {
+            return $this->send_batch($stats);
+        } finally {
+            $wpdb->get_var($wpdb->prepare('SELECT RELEASE_LOCK(%s)', $lock));
+            $this->schedule_queue(Penalis_Emailer_Config::get_queue_interval());
+        }
+    }
+
+    private function send_batch(array $stats): array {
         $batch_size     = Penalis_Emailer_Config::get_queue_batch_size();
         $throttle_delay = Penalis_Emailer_Config::get_queue_throttle_delay();
         $items          = $this->queue->get_pending_batch($batch_size);
 
-        $stats = ['processed' => 0, 'sent' => 0, 'failed' => 0];
-
-        if (empty($items)) {
-            return $stats;
-        }
-
         $total_items   = count($items);
         $current_index = 0;
 
-        // Group items by job_id so we can log per-job after the batch
-        $jobs_in_batch = [];
+        $jobs_in_batch = array_fill_keys($this->queue->fail_interrupted_items(), true);
 
         foreach ($items as $item) {
             $current_index++;
+            if (!$this->queue->mark_processing($item['id'], $item['attempts'])) {
+                continue;
+            }
             $stats['processed']++;
-
-            // Mark as processing to prevent double-processing on overlapping cron runs
-            $this->queue->mark_processing($item['id']);
 
             $sent = $this->send_item($item);
 
@@ -131,9 +141,6 @@ class Penalis_Emailer_Email_Queue_Processor {
             $this->maybe_log_completed_job($job_id);
         }
 
-        // Schedule next batch if more items are waiting
-        $this->maybe_schedule_next_run();
-
         return $stats;
     }
 
@@ -145,8 +152,15 @@ class Penalis_Emailer_Email_Queue_Processor {
      * @return void
      */
     public function schedule_next_run(): void {
+        $this->schedule_queue(5);
+    }
+
+    /**
+     * Restore a missing batch event, including after a worker interruption.
+     */
+    public function check_queue_schedule(): void {
         if (!wp_next_scheduled(Penalis_Emailer_Config::CRON_HOOK)) {
-            wp_schedule_single_event(time() + 5, Penalis_Emailer_Config::CRON_HOOK);
+            $this->schedule_queue(5);
         }
     }
 
@@ -307,18 +321,34 @@ class Penalis_Emailer_Email_Queue_Processor {
     }
 
     /**
-     * Schedule the next cron run if there are still pending items.
+     * Schedule eligible work promptly and future work at its retry time.
      *
      * @return void
      */
-    private function maybe_schedule_next_run(): void {
-        if (!$this->queue->has_pending()) {
+    private function schedule_queue(int $delay): void {
+        $next_attempt = $this->queue->get_next_attempt();
+        $earliest_run = time() + $delay;
+        if ($this->queue->has_processing_items()) {
+            $next_attempt = $earliest_run;
+        }
+        if ($next_attempt === null) {
             return;
         }
 
-        if (!wp_next_scheduled(Penalis_Emailer_Config::CRON_HOOK)) {
-            $interval = Penalis_Emailer_Config::get_queue_interval();
-            wp_schedule_single_event(time() + $interval, Penalis_Emailer_Config::CRON_HOOK);
+        $hook = Penalis_Emailer_Config::CRON_HOOK;
+        $timestamp = max($earliest_run, $next_attempt);
+        $scheduled = wp_next_scheduled($hook);
+        if ($scheduled && $scheduled <= $timestamp) {
+            return;
+        }
+
+        // WordPress suppresses duplicate single events within ten minutes.
+        // Replace the later event when new recipients arrive during retry backoff.
+        if ($scheduled && !wp_unschedule_event($scheduled, $hook)) {
+            return;
+        }
+        if (!wp_schedule_single_event($timestamp, $hook) && $scheduled && !wp_next_scheduled($hook)) {
+            wp_schedule_single_event($scheduled, $hook);
         }
     }
 

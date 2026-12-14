@@ -153,7 +153,7 @@ class Penalis_Emailer_Email_Queue_Repository {
                 "SELECT * FROM {$this->table}
                  WHERE status IN ('pending', 'failed')
                    AND next_attempt <= %d
-                 ORDER BY created_at ASC
+                 ORDER BY created_at ASC, id ASC
                  LIMIT %d",
                 $now,
                 $limit
@@ -165,24 +165,24 @@ class Penalis_Emailer_Email_Queue_Repository {
     }
 
     /**
-     * Check whether there are any pending or retry-eligible items.
+     * Find when the next pending item or retry is due.
      *
-     * @return bool
+     * @return int|null Unix timestamp, or null when there is no pending work
      */
-    public function has_pending(): bool {
+    public function get_next_attempt(): ?int {
         global $wpdb;
 
-        $now   = time();
-        $count = $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM {$this->table}
-                 WHERE status IN ('pending', 'failed')
-                   AND next_attempt <= %d",
-                $now
-            )
+        $timestamp = $wpdb->get_var(
+            "SELECT MIN(next_attempt) FROM {$this->table} WHERE status IN ('pending', 'failed')"
         );
 
-        return (int) $count > 0;
+        return $timestamp === null ? null : (int) $timestamp;
+    }
+
+    public function has_processing_items(): bool {
+        global $wpdb;
+
+        return (bool) $wpdb->get_var("SELECT 1 FROM {$this->table} WHERE status = 'processing' LIMIT 1");
     }
 
     /**
@@ -215,23 +215,54 @@ class Penalis_Emailer_Email_Queue_Repository {
     // =========================================================================
 
     /**
-     * Mark a queue item as "processing" to prevent double-processing.
+     * Claim the eligible attempt returned by get_pending_batch().
      *
      * @param int $id Row primary key
+     * @param int $attempts Attempt count read with the item
      * @return bool
      */
-    public function mark_processing(int $id): bool {
+    public function mark_processing(int $id, int $attempts): bool {
         global $wpdb;
+
+        $updated = $wpdb->query(
+            $wpdb->prepare(
+                "UPDATE {$this->table} SET status = 'processing'
+                 WHERE id = %d AND attempts = %d AND status IN ('pending', 'failed') AND next_attempt <= %d",
+                $id,
+                $attempts,
+                time()
+            )
+        );
+
+        return $updated === 1;
+    }
+
+    /**
+     * Resolve abandoned claims while holding the queue worker lock.
+     * Delivery may already have happened, so leave these items for manual review.
+     *
+     * @return string[] Affected job IDs
+     */
+    public function fail_interrupted_items(): array {
+        global $wpdb;
+
+        $job_ids = $wpdb->get_col("SELECT DISTINCT job_id FROM {$this->table} WHERE status = 'processing'");
+        if (!$job_ids) {
+            return [];
+        }
 
         $updated = $wpdb->update(
             $this->table,
+            [
+                'status'        => 'permanently_failed',
+                'error_message' => 'Worker interrupted. Delivery status is unknown. Check the mail log before resending.',
+            ],
             ['status' => 'processing'],
-            ['id' => $id],
-            ['%s'],
-            ['%d']
+            ['%s', '%s'],
+            ['%s']
         );
 
-        return $updated !== false;
+        return $updated > 0 ? $job_ids : [];
     }
 
     /**
@@ -249,12 +280,12 @@ class Penalis_Emailer_Email_Queue_Repository {
                 'status'  => 'sent',
                 'sent_at' => time(),
             ],
-            ['id' => $id],
+            ['id' => $id, 'status' => 'processing'],
             ['%s', '%d'],
-            ['%d']
+            ['%d', '%s']
         );
 
-        return $updated !== false;
+        return $updated === 1;
     }
 
     /**
@@ -286,9 +317,9 @@ class Penalis_Emailer_Email_Queue_Repository {
                     'attempts'      => $new_attempts,
                     'error_message' => $error_message,
                 ],
-                ['id' => $id],
+                ['id' => $id, 'status' => 'processing', 'attempts' => $attempts],
                 ['%s', '%d', '%s'],
-                ['%d']
+                ['%d', '%s', '%d']
             );
         } else {
             // Schedule retry with exponential backoff
@@ -303,13 +334,13 @@ class Penalis_Emailer_Email_Queue_Repository {
                     'next_attempt'  => time() + $delay_seconds,
                     'error_message' => $error_message,
                 ],
-                ['id' => $id],
+                ['id' => $id, 'status' => 'processing', 'attempts' => $attempts],
                 ['%s', '%d', '%d', '%s'],
-                ['%d']
+                ['%d', '%s', '%d']
             );
         }
 
-        return $updated !== false;
+        return $updated === 1;
     }
 
     // =========================================================================

@@ -127,6 +127,17 @@ function penalis_emailer_init() {
     
     // Register hooks
     add_action(Penalis_Emailer_Config::CRON_HOOK, [$processor, 'process_batch']);
+    add_action(Penalis_Emailer_Config::QUEUE_WATCHDOG_HOOK, [$processor, 'check_queue_schedule']);
+    add_filter('cron_schedules', function (array $schedules): array {
+        $schedules[Penalis_Emailer_Config::QUEUE_WATCHDOG_INTERVAL] = [
+            'interval' => 5 * MINUTE_IN_SECONDS,
+            'display'  => __('Every five minutes (Penalis Emailer)', 'penalis-emailer'),
+        ];
+        return $schedules;
+    });
+    if (!wp_next_scheduled(Penalis_Emailer_Config::QUEUE_WATCHDOG_HOOK)) {
+        wp_schedule_event(time() + 5, Penalis_Emailer_Config::QUEUE_WATCHDOG_INTERVAL, Penalis_Emailer_Config::QUEUE_WATCHDOG_HOOK);
+    }
     $admin->register_hooks();
 }
 add_action('plugins_loaded', 'penalis_emailer_init');
@@ -166,5 +177,6 @@ function penalis_emailer_deactivate(): void {
         wp_unschedule_event($timestamp, Penalis_Emailer_Config::CRON_HOOK);
     }
     wp_clear_scheduled_hook(Penalis_Emailer_Config::CRON_HOOK);
+    wp_clear_scheduled_hook(Penalis_Emailer_Config::QUEUE_WATCHDOG_HOOK);
 }
 register_deactivation_hook(__FILE__, 'penalis_emailer_deactivate');

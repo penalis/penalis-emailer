@@ -67,6 +67,8 @@ class Penalis_Emailer_Config {
 
     // WP-Cron hook name
     const CRON_HOOK = 'penalis_process_email_queue';
+    const QUEUE_WATCHDOG_HOOK = 'penalis_check_email_queue_schedule';
+    const QUEUE_WATCHDOG_INTERVAL = 'penalis_email_queue_every_five_minutes';
 
     /**
      * Get default sender display name

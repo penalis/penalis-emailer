@@ -59,6 +59,11 @@ Go to **Penalis Email → Drafts** to manage saved drafts. Drafts auto-save ever
 
 Go to **Penalis Email → Queue Monitor** to monitor active jobs, inspect recently completed batches, cancel running jobs, and check WP-Cron health.
 
+Temporary mail failures are retried when their backoff expires. A recurring
+queue check restores missing batch events. If a worker stops during delivery,
+the queue records that item as permanently failed with an unknown delivery
+outcome. Check the mail log before resending to that recipient.
+
 ### Email History
 
 Go to **Penalis Email → Email History** to review sent manual emails, inspect recipient lists and CC addresses, or clean up old entries in bulk.
