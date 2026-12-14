@@ -247,4 +247,28 @@ All constants live in `includes/class-config.php`. UI-configurable options are m
 
 ## Deployment
 
-The repository includes `.github/workflows/release.yml` to build a production ZIP and publish a GitHub Release when a version tag (e.g. `v3.0.0`) is pushed. Only production files (`penalis-emailer.php`, `uninstall.php`, `readme.txt`, `license.txt`, `includes/`, `assets/`) are bundled.
+A pushed `vMAJOR.MINOR.PATCH` tag triggers `.github/workflows/release.yml`.
+The workflow verifies version metadata, runs PHP lint and the queue worker
+tests, publishes the runtime ZIP to GitHub Releases, and deploys that same ZIP
+through the `production` environment. The ZIP contains `penalis-emailer.php`,
+`uninstall.php`, `readme.txt`, `license.txt`, `includes/`, and `assets/`.
+
+Configure `SSH_HOST`, `SSH_PORT`, `SSH_USER`, `SSH_PRIVATE_KEY`,
+`SSH_KNOWN_HOSTS`, `REMOTE_BASE`, and `POST_DEPLOY_CMD` in the `production`
+environment. Use a pinned SSH host key and a restricted deployment account
+with write access to the plugin's release directory and passwordless sudo
+for the post-deploy hook only.
+
+For a first deployment, seed `$REMOTE_BASE/releases/penalis-emailer/` with
+a copy of the installed plugin, point `current` to that copy, and make
+`$REMOTE_BASE/public/wp-content/plugins/penalis-emailer` a symlink to `current`.
+Preserve the existing plugin activation and keep the original directory as a
+rollback copy. The workflow requires this layout before deploying.
+
+The deploy script stages each version in its own directory and atomically
+switches `current`. It invokes the shared PHP-FPM and WordPress cache hook,
+then checks the public site's HTTP response without sending mail. If either
+check fails, it restores the previous symlink target. It keeps the five newest
+version directories and preserves the bootstrap snapshot. Plugin runtime
+database upgrades, when present, are managed by the plugin. Switching the
+code symlink does not revert database changes.

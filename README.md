@@ -84,6 +84,7 @@ Go to **Penalis Email → Settings** (`admin.php?page=penalis-emailer-settings`)
 
 ## Documentation
 
+- [Production deployment](./docs/developer-guide.md#deployment) — tag-triggered builds, atomic deployment, and initial VPS setup
 - [Developer Guide](./docs/developer-guide.md) — architecture, file structure, class prefixing, database schema, and configuration
 - [Hooks Reference](./docs/hooks.md) — active filters and actions with usage examples
 - [Changelog](./readme.txt) — release history in WordPress `readme.txt` format
