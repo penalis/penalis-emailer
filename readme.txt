@@ -4,7 +4,7 @@ Tags: email, newsletter, writers, bulk-email, queue, markdown, admin
 Requires at least: 6.6
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 3.0.1
+Stable tag: 3.0.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -61,6 +61,11 @@ Failed queue items are automatically retried with exponential backoff (5 minutes
 By default, all database tables, logs, drafts, and settings are preserved so reinstalling or updating never causes accidental data loss. To remove all data on uninstall, explicitly enable **Delete all plugin data when uninstalling** under **Penalis Email → Settings**.
 
 == Changelog ==
+
+= 3.0.2 =
+* Fix: Keep scheduled retries running after temporary mail failures and recover missing queue schedules.
+* Fix: Serialize batch workers and claim each delivery attempt atomically. Flag interrupted deliveries for manual review to avoid unsafe resends.
+* Maintenance: Deploy tagged releases to production after automated checks, with rollback if post-deploy verification fails.
 
 = 3.0.1 =
 * Removed the hardcoded `From: <no-reply@domain>` email header from the queue processor so the sender email address is managed by the active WordPress/SMTP mailer (supporting default and fallback routing in plugins such as FluentSMTP).
