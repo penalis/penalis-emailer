@@ -28,7 +28,7 @@ Penalis Emailer is built specifically for editorial teams that need to send clea
 ## Requirements
 
 - WordPress 6.6 or higher
-- PHP 7.4 or higher (tested on PHP 8.4)
+- PHP 8.2 or higher (tested on PHP 8.4)
 - No external dependencies required
 
 ## Installation

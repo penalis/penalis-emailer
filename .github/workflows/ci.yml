@@ -1,0 +1,80 @@
+name: CI
+
+# Runs on every push and pull request targeting the main branch.
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+
+# Cancel stale CI runs on the same ref when new commits arrive.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # PHP 8.2 syntax, queue worker tests, admin JS validation, and metadata.
+  # ---------------------------------------------------------------------------
+  verify:
+    name: PHP 8.2 syntax, queue tests, JS check, and version alignment
+    runs-on: ubuntu-latest
+    steps:
+      # -----------------------------------------------------------------------
+      # 1. Checkout repository
+      # -----------------------------------------------------------------------
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # -----------------------------------------------------------------------
+      # 2. Set up PHP 8.2 and Node.js 24 toolchains
+      # -----------------------------------------------------------------------
+      - name: Set up PHP 8.2
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          coverage: none
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
+      # -----------------------------------------------------------------------
+      # 3. Lint PHP files, validate admin JS syntax, and check deploy script
+      # -----------------------------------------------------------------------
+      - name: Lint shipped PHP files and check JS
+        run: |
+          git ls-files -z '*.php' | xargs -0 -n1 php -l
+          node --check assets/js/admin.js
+          bash -n scripts/deploy-release.sh
+
+      # -----------------------------------------------------------------------
+      # 4. Run queue worker and advisory lock regression tests
+      # -----------------------------------------------------------------------
+      - name: Run queue worker tests
+        run: php tests/queue-worker.php
+
+      # -----------------------------------------------------------------------
+      # 5. Verify required files and version alignment across plugin metadata
+      # -----------------------------------------------------------------------
+      - name: Validate required files and version alignment
+        run: |
+          set -euo pipefail
+          for path in penalis-emailer.php uninstall.php readme.txt license.txt scripts/deploy-release.sh; do
+            [ -f "$path" ] || { echo "::error::Missing required file: $path"; exit 1; }
+          done
+
+          HEADER_VERSION=$(sed -n 's/^[[:space:]]*\*[[:space:]]*Version:[[:space:]]*\([0-9.]*\).*/\1/p' penalis-emailer.php | head -n1)
+          CONST_VERSION=$(sed -n "s/^define('PENALIS_EMAILER_VERSION', '\([0-9.]*\)');.*/\1/p" penalis-emailer.php | head -n1)
+          STABLE_TAG=$(sed -n 's/^Stable tag:[[:space:]]*\([0-9.]*\).*/\1/p' readme.txt | head -n1)
+
+          echo "header=$HEADER_VERSION constant=$CONST_VERSION readme=$STABLE_TAG"
+          [ -n "$HEADER_VERSION" ]
+          [ "$HEADER_VERSION" = "$CONST_VERSION" ]
+          [ "$HEADER_VERSION" = "$STABLE_TAG" ]

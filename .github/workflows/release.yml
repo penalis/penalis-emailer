@@ -46,6 +46,11 @@ jobs:
           php-version: '8.2'
           coverage: none
 
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+
       - name: Verify version and run quality checks
         env:
           VERSION: ${{ steps.version.outputs.VERSION }}
@@ -56,6 +61,7 @@ jobs:
           grep -Fx "Stable tag: $VERSION" readme.txt
           grep -Fx "= $VERSION =" readme.txt
           git ls-files -z '*.php' | xargs -0 -n1 php -l
+          node --check assets/js/admin.js
           php tests/queue-worker.php
           bash -n scripts/deploy-release.sh
 
@@ -88,6 +94,10 @@ jobs:
           # Create the ZIP from the temp directory
           cd /tmp
           zip -r "$ZIP_NAME" "${PLUGIN_SLUG}/"
+          if unzip -Z1 "$ZIP_NAME" | grep -qE '^penalis-emailer/(tests|scripts|docs|\.github|\.git|\.editorconfig|\.gitignore|AGENTS\.md|CLAUDE\.md|README\.md)'; then
+            echo "::error::Development files leaked into the ZIP."
+            exit 1
+          fi
 
           # Move ZIP back to workspace so the upload step can find it
           mv "$ZIP_NAME" "$GITHUB_WORKSPACE/"

@@ -5,7 +5,7 @@
  * Description: Compose and send manual bulk email announcements to Penalis writers with background queue processing, drafts, and delivery history
  * Version: 3.0.2
  * Requires at least: 6.6
- * Requires PHP: 7.4
+ * Requires PHP: 8.2
  * Author: Penalis
  * Author URI: https://penalis.com
  * License: GPL v2 or later
