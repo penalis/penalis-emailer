@@ -3,7 +3,7 @@
  * Plugin Name: Penalis Emailer
  * Plugin URI: https://github.com/penalis/penalis-emailer
  * Description: Compose and send manual bulk email announcements to Penalis writers with background queue processing, drafts, and delivery history
- * Version: 3.0.2
+ * Version: 3.0.3
  * Requires at least: 6.6
  * Requires PHP: 8.2
  * Author: Penalis
@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 // Define plugin constants.
-define( 'PENALIS_EMAILER_VERSION', '3.0.2' );
+define( 'PENALIS_EMAILER_VERSION', '3.0.3' );
 define( 'PENALIS_EMAILER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'PENALIS_EMAILER_URL', plugin_dir_url( __FILE__ ) );
 define( 'PENALIS_EMAILER_BASENAME', plugin_basename( __FILE__ ) );
